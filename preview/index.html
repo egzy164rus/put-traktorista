@@ -7137,6 +7137,20 @@ window.Village = (function () {
     if(image.complete&&image.naturalWidth){fallback.image=image;fallback.needsUpdate=true;fallback.userData=fallback.userData||{};fallback.userData.fieldSurfaceLoaded=true;}
     return fallback;
   }
+  // Смягчаем только внутренний край видимой поверхности; игровая геометрия,
+  // выбор поля и маршруты не меняются. Используем исходные UV, не повтор UV текстуры.
+  function softenFieldEdge(material, f){
+    if(window.__mapId!=='malinovka'||!material||!f)return;
+    material.transparent=true;material.depthWrite=true;material.side=THREE.FrontSide;
+    material.onBeforeCompile=function(sh){
+      sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vFieldEdgeUV;')
+        .replace('#include <begin_vertex>','#include <begin_vertex>\nvFieldEdgeUV = uv;');
+      sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vFieldEdgeUV;')
+        .replace('#include <color_fragment>', '#include <color_fragment>\nvec2 e = min(vFieldEdgeUV, vec2(1.0)-vFieldEdgeUV);\nfloat edgeM = min(e.x * '+f.w.toFixed(3)+', e.y * '+f.d.toFixed(3)+');\ndiffuseColor.a *= smoothstep(0.0, 1.4, edgeM);');
+    };
+    material.customProgramCacheKey=function(){return 'field-edge-'+f.w+'-'+f.d;};
+    material.needsUpdate=true;
+  }
   function landscapeField(f){
     var segX=20,segZ=20,g=new THREE.PlaneGeometry(f.w,f.d,segX,segZ);g.rotateX(-Math.PI/2);
     var p=g.attributes.position,c=Math.cos(f.angle),s=Math.sin(f.angle);
@@ -7150,7 +7164,7 @@ window.Village = (function () {
     q.fillStyle=palette[0];q.fillRect(0,0,128,128);
     for(var x=0;x<128;x+=8){q.fillStyle=palette[1];q.fillRect(x,0,2,128);q.fillStyle='rgba(20,20,10,.15)';q.fillRect(x+3,0,1,128);}
     var tex=new THREE.CanvasTexture(ca);tex.encoding=THREE.sRGBEncoding;tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(f.w/15,f.d/15);
-    var groundTexture=window.__mapId==='malinovka'?fieldSurfaceTexture(f.kind,tex):tex;var mesh=new THREE.Mesh(g,new THREE.MeshLambertMaterial({map:groundTexture,side:THREE.DoubleSide,color:0xffffff}));mesh.position.set(f.x,0,f.z);mesh.rotation.y=f.angle;mesh.name='decorative-rural-field';mesh.receiveShadow=true;return mesh;
+    var groundTexture=window.__mapId==='malinovka'?fieldSurfaceTexture(f.kind,tex):tex;var mesh=new THREE.Mesh(g,new THREE.MeshLambertMaterial({map:groundTexture,side:THREE.DoubleSide,color:0xffffff}));mesh.position.set(f.x,0,f.z);mesh.rotation.y=f.angle;mesh.name='decorative-rural-field';mesh.receiveShadow=true;softenFieldEdge(mesh.material,f);return mesh;
   }
   // Лёгкие карточки добавляют объём чужим готовым полям, не меняя их почву.
   var ambientWheatGeo=null,ambientWheatMat=null;
@@ -7668,7 +7682,7 @@ window.Village = (function () {
       if(Math.abs(lz)>f.d/2)return false;var edge=fieldSlice(f,lz);return lx>=f.w*edge.left&&lx<=f.w*edge.right;
     });
   }
-  return { fieldTracks:districtFieldTracks, fieldTrackDistance:fieldTrackDistance, decorativeFieldAt:decorativeFieldAt, build: build, mudAt: mudAt, roadDistance: roadDistance, surfaceHeightAt:surfaceHeightAt,fieldSlice:fieldSlice,fieldArea:fieldArea,waterAt:waterAt,waterBlocksMove:waterBlocksMove,bridgePoints:function(){return districtBridges.slice();} };
+  return { softenFieldEdge:softenFieldEdge, fieldTracks:districtFieldTracks, fieldTrackDistance:fieldTrackDistance, decorativeFieldAt:decorativeFieldAt, build: build, mudAt: mudAt, roadDistance: roadDistance, surfaceHeightAt:surfaceHeightAt,fieldSlice:fieldSlice,fieldArea:fieldArea,waterAt:waterAt,waterBlocksMove:waterBlocksMove,bridgePoints:function(){return districtBridges.slice();} };
 })();
 
 </script>
@@ -10119,7 +10133,7 @@ window.addEventListener('keydown',function(e){
   if(!Array.isArray(s.mulched)||s.mulched.length!==total)s.mulched=Array(total).fill(0);
   if(!Array.isArray(s.plowCycles)||s.plowCycles.length!==total)s.plowCycles=Array(total).fill(0);else s.plowCycles=s.plowCycles.map(function(n){return Number.isInteger(n)?Math.max(0,Math.min(3,n)):0;});
   var c=document.createElement('canvas');c.width=256;c.height=256;var ctx=c.getContext('2d'),tex=new THREE.CanvasTexture(c);tex.encoding=THREE.sRGBEncoding;
-  var originalMaterial=mesh.material;mesh.material=mesh.material.clone();mesh.material.map=tex;mesh.material.color.setHex(0xffffff);mesh.material.needsUpdate=true;
+  var originalMaterial=mesh.material;mesh.material=mesh.material.clone();mesh.material.map=tex;mesh.material.color.setHex(0xffffff);if(window.__mapId==='malinovka')Village.softenFieldEdge(mesh.material,defs[i]);mesh.material.needsUpdate=true;
   var group=new THREE.Group();group.position.copy(mesh.position);group.rotation.copy(mesh.rotation);group.name='owned-field-crops';root.add(group);
   var plants=new THREE.InstancedMesh(geo,cropMat,total*2);plants.count=0;plants.castShadow=false;plants.frustumCulled=false;group.add(plants);
   var cereal=null;if(cerealMat){cereal=new THREE.InstancedMesh(geo,cerealMat,total*2);cereal.count=0;cereal.name='owned-field-cereal';cereal.castShadow=false;cereal.frustumCulled=false;group.add(cereal);}
