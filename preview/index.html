@@ -7919,6 +7919,7 @@ window.DayCycle = (function () {
       sunSize: { value: 1.0 },
       uTime: { value: 0 },
       uCloudAmt: { value: 0.55 },
+      uOvercast: { value: 0.0 },
       uFogAmt: { value: 0.35 }
     };
     var skyMat = new THREE.ShaderMaterial({
@@ -7932,7 +7933,7 @@ window.DayCycle = (function () {
       ].join('\n'),
       fragmentShader: [
         'uniform vec3 topColor, horizonColor, bottomColor, sunColor;',
-        'uniform vec3 sunDirection; uniform float sunSize, uTime, uCloudAmt, uFogAmt;',
+        'uniform vec3 sunDirection; uniform float sunSize, uTime, uCloudAmt, uFogAmt, uOvercast;',
         'varying vec3 vDir;',
         /* дешёвый 3D-шум для облаков */
         'float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }',
@@ -7965,12 +7966,13 @@ window.DayCycle = (function () {
         '    vec2 cp = clamp(d.xz / max(d.y, 0.30), vec2(-6.0), vec2(6.0));',
         '    float c1 = fbm(cp * 0.40 + vec2(uTime * 0.007, uTime * 0.003));',
         '    float c2 = fbm(cp * 0.95 - vec2(uTime * 0.012, -uTime * 0.005));',
-        '    float clouds = smoothstep(0.58, 0.92, c1 * 0.72 + c2 * 0.38) * uCloudAmt;',
-        '    clouds *= smoothstep(0.18, 0.55, up);',
+        (window.__mapId==='malinovka' ? '    float clouds = smoothstep(mix(0.43, 0.31, uOvercast), mix(0.70, 0.61, uOvercast), c1 * 0.72 + c2 * 0.38) * uCloudAmt;' : '    float clouds = smoothstep(0.58, 0.92, c1 * 0.72 + c2 * 0.38) * uCloudAmt;'),
+        (window.__mapId==='malinovka' ? '    clouds *= smoothstep(0.07, 0.32, up);' : '    clouds *= smoothstep(0.18, 0.55, up);'),
         '    float sdC = max(dot(d, normalize(sunDirection)), 0.0);',
         /* подсветка облаков со стороны солнца и тёмная нижняя кромка */
         '    vec3 cloudLit = mix(horizonColor * 1.06, sunColor * 1.02, 0.20 + 0.45 * pow(sdC, 4.0));',
-        '    sky = mix(sky, cloudLit, clouds * 0.55);',
+        (window.__mapId==='malinovka' ? '    cloudLit = mix(cloudLit, horizonColor * 0.78, uOvercast * 0.55);' : ''),
+        (window.__mapId==='malinovka' ? '    sky = mix(sky, cloudLit, clouds * 0.80);' : '    sky = mix(sky, cloudLit, clouds * 0.55);'),
         '  }',
         /* солнце/луна: диск + широкое гало, смягчённое дымкой */
         '  float sd = max(dot(d, normalize(sunDirection)), 0.0);',
@@ -8072,7 +8074,9 @@ window.DayCycle = (function () {
       uniforms.sunColor.value.copy(el >= 0 ? (duskF > 0.4 ? DUSK_SUN : DAY_SUN) : NIGHT_SUN);
       uniforms.sunSize.value = el >= 0 ? 1.0 : 2.6; // луна крупнее и мягче
       uniforms.uTime.value = time || 0;
-      uniforms.uCloudAmt.value = 0.26 + dayF * 0.46;
+      var weather=window.__mapId==='malinovka'&&window.__career&&window.__career.weather?window.__career.weather():'clear';
+      uniforms.uOvercast.value=weather==='cloudy'?.55:(weather==='rain'||weather==='snow'?1:0);
+      uniforms.uCloudAmt.value = 0.26 + dayF * 0.46 + uniforms.uOvercast.value * 0.23;
       uniforms.uFogAmt.value = 0.10 + duskF * 0.50 + nightF * 0.22;
     }
     if (sunSprite) {
@@ -8211,7 +8215,7 @@ window.DayCycle = (function () {
   var clouds = [];
   var cloudTex = Utils.toTexture(Utils.cloudSprite());
   var cloudPositions = [[-180, 84, -140, 95], [150, 96, -200, 120], [40, 78, 190, 88], [-90, 98, 160, 110], [220, 88, 40, 100], [-230, 92, 30, 105]];
-  cloudPositions.forEach(function (c) {
+  if(window.__mapId!=='malinovka') cloudPositions.forEach(function (c) {
     var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, transparent: true, opacity: .82, depthWrite: false, fog: false }));
     s.position.set(c[0], c[1], c[2]); s.scale.set(c[3], c[3] * 0.5, 1); scene.add(s); clouds.push(s);
   });
