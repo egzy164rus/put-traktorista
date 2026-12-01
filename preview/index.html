@@ -7166,23 +7166,8 @@ window.Village = (function () {
     var tex=new THREE.CanvasTexture(ca);tex.encoding=THREE.sRGBEncoding;tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(f.w/15,f.d/15);
     var groundTexture=window.__mapId==='malinovka'?fieldSurfaceTexture(f.kind,tex):tex;var mesh=new THREE.Mesh(g,new THREE.MeshLambertMaterial({map:groundTexture,side:THREE.DoubleSide,color:0xffffff}));mesh.position.set(f.x,0,f.z);mesh.rotation.y=f.angle;mesh.name='decorative-rural-field';mesh.receiveShadow=true;softenFieldEdge(mesh.material,f);return mesh;
   }
-  // Лёгкие карточки добавляют объём чужим готовым полям, не меняя их почву.
-  var ambientWheatGeo=null,ambientWheatMat=null;
-  function addAmbientWheat(field,f,fieldIndex){
-    if(window.__mapId!=='malinovka'||f.kind!==0)return;
-    if(!ambientWheatGeo)ambientWheatGeo=new THREE.PlaneGeometry(1,1);
-    if(!ambientWheatMat)ambientWheatMat=new THREE.MeshLambertMaterial({map:districtTexture('wheat'),alphaTest:.25,side:THREE.DoubleSide});
-    var count=Math.min(140,Math.max(24,Math.round(f.w*f.d/85))),plants=new THREE.InstancedMesh(ambientWheatGeo,ambientWheatMat,count*2);
-    plants.name='ambient-field-wheat';plants.frustumCulled=false;plants.castShadow=false;plants.receiveShadow=false;
-    var seed=9917+fieldIndex*8971,o=new THREE.Object3D();function rnd(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;}
-    var c=Math.cos(f.angle),s=Math.sin(f.angle);
-    for(var i=0;i<count;i++){
-      var z=(rnd()-.5)*f.d*.91,e=fieldSlice(f,z),x=f.w*(e.left+.06*(e.right-e.left)+rnd()*.88*(e.right-e.left));
-      var wx=f.x+c*x+s*z,wz=f.z-s*x+c*z,h=.75+rnd()*.38,width=1.35+rnd()*.55,heading=rnd()*Math.PI;
-      for(var j=0;j<2;j++){o.position.set(x,H(wx,wz)+.12+h*.48,z);o.rotation.set(0,heading+j*Math.PI/2,0);o.scale.set(width,h,1);o.updateMatrix();plants.setMatrixAt(i*2+j,o.matrix);}
-    }
-    plants.instanceMatrix.needsUpdate=true;field.userData.previewPlants=plants;field.add(plants);
-  }
+  // Фактура kind=0 изображает стерню после уборки. Редкие огромные
+  // «снопы» поверх неё создавали впечатление пятен, а не растущей культуры.
   function roadsideSign(x,z,title,sub,angle){
     var g=new THREE.Group();g.name='district-road-sign';g.add(postsFor(3.2));var plate=signPlate(title,sub,'#233b2a','#f0e9d2',3.2);plate.position.set(0,2.0,.06);g.add(plate);
     g.position.set(x,H(x,z),z);g.rotation.y=angle||0;return g;
@@ -7510,7 +7495,7 @@ window.Village = (function () {
   function buildMalinovsky(scene){
     // Основные действующие точки помещены на свои новые дворы. Часть координат пока общая с игровыми системами.
     scene.add(districtWater());scene.add(roadNetwork());scene.add(districtGroves());
-    decorativeFields.forEach(function(f,i){var m=landscapeField(f);m.userData.fieldIndex=i;addAmbientWheat(m,f,i);scene.add(m);});
+    decorativeFields.forEach(function(f,i){var m=landscapeField(f);m.userData.fieldIndex=i;scene.add(m);});
     var lot=yardSurface(5,-400,30,29,'malinovsky-farmyard');scene.add(lot);scene.add(yardSurface(-10,-390,12,10,'malinovsky-workshop-yard'));scene.add(yardSurface(17,-402,17,13,'malinovsky-granary-yard'));
     scene.add(farmBuilding(-10,-390,11,8,'МАСТЕРСКАЯ','district-workshop'));scene.add(farmBuilding(17,-402,14,9,'ЗЕРНОСКЛАД','district-granary'));
     scene.add(dealerLot());scene.add(makeAZS(__gasLocation.x,__gasLocation.z,0));scene.add(makeGarage(__garageLocation.x,__garageLocation.z,0));scene.add(makeElevator(__elevatorLocation.x,__elevatorLocation.z,0));scene.add(makeSawmill(__sawmillLocation.x,__sawmillLocation.z,0));scene.add(makeField(window.__fieldLocation.x,window.__fieldLocation.z,.3));
