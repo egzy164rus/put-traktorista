@@ -7336,7 +7336,7 @@ window.Village = (function () {
     var post=new THREE.MeshLambertMaterial({color:0xb6aa8b}),stripe=new THREE.MeshLambertMaterial({color:0xa25f36}),stone=new THREE.MeshLambertMaterial({color:0x776f5c});
     // Ограждаем только дальние углы, оставляя свободный въезд к площадке.
     [[-8,-8],[8,-8],[-8,8],[8,8]].forEach(function(p){box(g,.18,1,.18,p[0],.5,p[1],post);box(g,.24,.24,.24,p[0],.72,p[1],stripe);});
-    for(var i=0;i<3;i++){var m=new THREE.Mesh(new THREE.DodecahedronGeometry(.65+i*.1,0),stone);m.position.set(8.5+i*1.1,.35,-6.6);m.scale.set(1,.55,.7);g.add(m);}
+    for(var i=0;i<3;i++){var m=new THREE.Mesh(new THREE.DodecahedronGeometry(.65+i*.1,0),stone);m.position.set(-5+i*1.1,.35,8.5);m.scale.set(1,.55,.7);g.add(m);}
     var sign=signPlate('ГРУНТОВАЯ ПЛОЩАДКА','КОВШ • ПОГРУЗКА','#5e5139','#f2e2b9',4.5);sign.position.set(0,2,-9);g.add(sign);return g;
   }
   // Лесополосы не мешают дорогам, полям, дворам и воде.
