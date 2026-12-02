@@ -11633,7 +11633,7 @@ window.addEventListener('keydown',function(e){
  function currentPoint(){var w=__farm.data.career.waypoint;if(!w)return null;if(w.mode==='contract')return contractPoint();return validPoint(w)?w:null;}
  function setContract(){if(!contractPoint()){nav.querySelector('#nav-help').textContent='Нет активной цели на местности. Проверь контракт или забери награду.';return false;}__farm.data.career.waypoint={mode:'contract'};picking=false;nav.querySelector('#nav-help').textContent=window.__roadNavigation?'Цель контракта меняется по состоянию груза; маршрут приблизительный.':'Цель контракта обновляется по состоянию груза. Линия не учитывает дороги.';__farm.markDirty();__farm.save();draw();updateGuidance();return true;}
  nav.querySelector('#nav-set').onclick=function(){var k=nav.querySelector('#nav-place').value;if(k==='contract')setContract();else setWaypoint(places[k]);};
- nav.querySelector('#nav-field').onclick=function(){if(selected===null){nav.querySelector('#nav-help').textContent='Сначала выбери поле на карте.';return;}var f=__land.defs[selected];setWaypoint({x:f.x,z:f.z,name:'Поле '+(selected+2)});};
+ nav.querySelector('#nav-field').onclick=function(){if(selected===null){nav.querySelector('#nav-help').textContent='Сначала выбери поле на карте.';return;}if(selected===-1){setWaypoint({x:window.__fieldLocation.x,z:window.__fieldLocation.z,name:'Стартовое поле'});return;}var f=__land.defs[selected];setWaypoint({x:f.x,z:f.z,name:'Поле '+(selected+2)});};
  nav.querySelector('#nav-pick').onclick=function(){picking=!picking;nav.querySelector('#nav-help').textContent=picking?'Нажми на карте, чтобы поставить метку. Покупка поля в этом режиме не выбирается.':'Выбор точки отменён.';};
  nav.querySelector('#nav-clear').onclick=clearWaypoint;
  var roadCache=null;
@@ -11665,6 +11665,7 @@ window.addEventListener('keydown',function(e){
 
  function updateSelection(message){
   if(selected===null){selectionText.textContent=message||'Нажми на поле для покупки';buy.disabled=true;return;}
+  if(selected===-1){selectionText.textContent=message||'Поле 1 «Колос» · своё стартовое поле';buy.textContent='Своё поле';buy.disabled=true;return;}
   var owned=__land.state(selected),cost=__land.price(selected);
   var active=__career.data.contract,contract=active&&active.active&&active.field===selected;
   selectionText.textContent=message||('Поле '+(selected+2)+' · '+(owned?'своё':contract?'контракт':cost+' ₽')+' · баланс '+Math.floor(__farm.data.money)+' ₽');
@@ -11672,6 +11673,7 @@ window.addEventListener('keydown',function(e){
  }
  function updateDetails(){
   if(selected===null){details.textContent='';return;}
+  if(selected===-1){details.textContent='Стартовое поле уже принадлежит хозяйству. Для навигации нажми «К полю».';return;}
   var def=__land.defs[selected],j=__career.data.contract,access=__land.state(selected)||(j&&j.active&&j.field===selected?__farm.data.land[selected]:null);
   if(!access){details.textContent='Площадь примерно '+Math.round(Village.fieldArea(def))+' м² по контуру. Информация о почве доступна после покупки или контракта.';return;}
   var cells=access.cells||[],N=cells.length||1,count=[0,0,0,0,0],weeds=0,acid=0,fertilizer=0,rolled=0,mulched=0,plowNeeded=0,crop=Array(__farm.cropNames.length).fill(0);
@@ -11682,10 +11684,10 @@ window.addEventListener('keydown',function(e){
  canvas.addEventListener('click',function(e){
   var r=canvas.getBoundingClientRect(),px=(e.clientX-r.left)*600/r.width,pz=(e.clientY-r.top)*600/r.height;
   if(picking){setWaypoint({x:Math.round((px-300)/mapScale),z:Math.round((300-pz)/mapScale),name:'Своя метка'});return;}
-  var hit=__land.selectAt((px-300)/mapScale,(300-pz)/mapScale);selected=hit?hit.id:null;fieldSelect.value=selected===null?'':String(selected);confirmSale=false;updateSelection();updateDetails();draw();
+  var wx=(px-300)/mapScale,wz=(300-pz)/mapScale,starter=window.__mapId==='malinovka'&&__farm.indexAt(wx,wz)>=0,hit=starter?null:__land.selectAt(wx,wz);selected=starter?-1:hit?hit.id:null;fieldSelect.value=selected===null||selected===-1?'':String(selected);confirmSale=false;updateSelection();updateDetails();draw();
  });
  buy.addEventListener('click',function(){
-  if(selected===null)return;
+  if(selected===null||selected===-1)return;
   if(__land.state(selected)&&!confirmSale){confirmSale=true;updateSelection('Продать за '+Math.floor(__land.price(selected)*.75)+' ₽? Посевы будут удалены.');return;}
   var result=__land.state(selected)?__land.sell(selected):__land.purchase(selected);confirmSale=false;updateSelection(result.message);updateDetails();draw();
  });
@@ -11700,10 +11702,10 @@ window.addEventListener('keydown',function(e){
   function field(f,color,outline){q.save();q.translate(X(f.x),Z(f.z));q.rotate(f.angle);var w=f.w*mapScale,d=f.d*mapScale,taper=f.kind===2?.13:.07;
    q.beginPath();for(var step=0;step<=20;step++){var z=-f.d/2+f.d*step/20,e=Village.fieldSlice(f,z),px=e.left*w,py=-z*mapScale;if(step===0)q.moveTo(px,py);else q.lineTo(px,py);}for(var step=20;step>=0;step--){var z=-f.d/2+f.d*step/20,e=Village.fieldSlice(f,z);q.lineTo(e.right*w,-z*mapScale);}q.closePath();q.fillStyle=color;q.fill();q.strokeStyle=outline||'#6f684a';q.lineWidth=outline?3:1.4;q.stroke();
    q.clip();q.strokeStyle='rgba(36,38,23,.16)';q.lineWidth=1;for(var x=-w/2;x<=w/2;x+=7){q.beginPath();q.moveTo(x,-d/2);q.lineTo(x,d/2);q.stroke();}q.restore();}
-  village.decorativeFields.forEach(function(f,i){var job=__career.data.contract;field(f,__land.state(i)?'#829857':job&&job.active&&job.field===i?'#db9c50':['#beae78','#a78c64','#a5ad65'][f.kind],selected===i?'#fff2b5':null);q.font='bold 13px system-ui';q.fillStyle='#263a26';q.textAlign='center';q.fillText(String(i+2),X(f.x),Z(f.z)+4);q.textAlign='start';});field({x:window.__fieldLocation.x,z:window.__fieldLocation.z,w:46,d:64,angle:.3,kind:0},'#8e9a55');
+  village.decorativeFields.forEach(function(f,i){var job=__career.data.contract;field(f,__land.state(i)?'#829857':job&&job.active&&job.field===i?'#db9c50':['#beae78','#a78c64','#a5ad65'][f.kind],selected===i?'#fff2b5':null);q.font='bold 13px system-ui';q.fillStyle='#263a26';q.textAlign='center';q.fillText(String(i+2),X(f.x),Z(f.z)+4);q.textAlign='start';});field({x:window.__fieldLocation.x,z:window.__fieldLocation.z,w:46,d:64,angle:.3,kind:0,outline:window.__mapId==='malinovka'?[[0,-.5,.5],[1,-.5,.5]]:null},'#8e9a55',selected===-1?'#fff2b5':null);
   if(window.__mapId==='malinovka'&&village.river){q.strokeStyle='#7197a0';q.lineCap='round';q.lineWidth=9;q.beginPath();village.river.forEach(function(p,i){if(!i)q.moveTo(X(p[0]),Z(p[1]));else q.lineTo(X(p[0]),Z(p[1]));});q.stroke();q.strokeStyle='#afcfd0';q.lineWidth=5;q.stroke();[[-160,555,54,38],[555,118,38,24],[-510,-155,24,35]].forEach(function(p){q.beginPath();q.ellipse(X(p[0]),Z(p[1]),p[2]*mapScale,p[3]*mapScale,0,0,Math.PI*2);q.fillStyle='#a5c4c4';q.fill();});}
   if(window.__mapId!=='malinovka'){q.strokeStyle='#758c94';q.lineWidth=11;q.lineCap='round';q.beginPath();for(var x=-window.__mapHalf;x<=window.__mapHalf;x+=4){var z=-46+Math.sin(x*.011)*7;if(x===-window.__mapHalf)q.moveTo(X(x),Z(z));else q.lineTo(X(x),Z(z));}q.stroke();q.strokeStyle='#a6c4c3';q.lineWidth=7;q.stroke();}
-  if(__career.data.apiary){q.save();q.strokeStyle='#d29c2e';q.fillStyle='rgba(224,179,57,.10)';q.lineWidth=2;q.setLineDash([5,4]);q.beginPath();q.arc(X(window.__farmLocation.x+30),Z(window.__farmLocation.z+25),65*mapScale,0,Math.PI*2);q.fill();q.stroke();q.restore();}
+  if(__career.data.apiary){q.save();q.strokeStyle='#d29c2e';q.fillStyle='rgba(224,179,57,.10)';q.lineWidth=2;q.setLineDash([5,4]);q.beginPath();q.arc(X(window.__apiaryLocation.x),Z(window.__apiaryLocation.z),65*mapScale,0,Math.PI*2);q.fill();q.stroke();q.restore();}
   function road(route,width,color){q.strokeStyle=color;q.lineWidth=width;q.lineCap='round';q.lineJoin='round';q.beginPath();route.forEach(function(p,i){if(i===0)q.moveTo(X(p[0]),Z(p[1]));else q.lineTo(X(p[0]),Z(p[1]));});q.stroke();}
   if(window.__mapId==='malinovka'){var drives=__world.scene.getObjectByName('district-house-driveways');if(drives){q.strokeStyle='#8b7a5e';q.lineWidth=2.5;q.lineCap='round';q.lineJoin='round';drives.userData.paths.forEach(function(path){q.beginPath();path.points.forEach(function(p,i){if(i===0)q.moveTo(X(p.x),Z(p.z));else q.lineTo(X(p.x),Z(p.z));});q.stroke();});}}
   if(window.__mapId==='malinovka'&&Village.fieldTracks)Village.fieldTracks.forEach(function(path){road(path.points,2.5,'#b29570');});
