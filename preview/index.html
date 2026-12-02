@@ -8125,14 +8125,28 @@ window.Village = (function () {
     // пересекались с холмами и показывали острова грунта внутри воды.
     var normals=districtRiver.map(function(p,i){var prev=districtRiver[Math.max(0,i-1)],next=districtRiver[Math.min(districtRiver.length-1,i+1)],dx=next[0]-prev[0],dz=next[1]-prev[1],len=Math.hypot(dx,dz)||1;return {x:dz/len,z:-dx/len};});
     for(var i=0;i<districtRiver.length-1;i++){
-      var a=districtRiver[i],b=districtRiver[i+1],steps=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/2.2),base=verts.length/3;
+      var a=districtRiver[i],b=districtRiver[i+1],steps=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/4.4),base=verts.length/3;
       for(var j=0;j<=steps;j++){var t=j/steps,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t,nx=normals[i].x+(normals[i+1].x-normals[i].x)*t,nz=normals[i].z+(normals[i+1].z-normals[i].z)*t;
-        for(var k=0;k<=8;k++){var side=(k/4-1)*width,px=x+nx*side,pz=z+nz*side;verts.push(px,H(px,pz)+.15,pz);uvs.push(px/12,pz/12);}
-        if(j<steps)for(var k=0;k<8;k++){var v=base+j*9+k;idx.push(v,v+1,v+9,v+1,v+10,v+9);}
+        for(var k=0;k<=4;k++){var side=(k/2-1)*width,px=x+nx*side,pz=z+nz*side;verts.push(px,H(px,pz)+.15,pz);uvs.push(px/12,pz/12);}
+        if(j<steps)for(var k=0;k<4;k++){var v=base+j*5+k;idx.push(v,v+1,v+5,v+1,v+6,v+5);}
       }
     }
     var geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));geo.setIndex(idx);geo.computeVertexNormals();var water=new THREE.Mesh(geo,waterMaterial);water.name='district-river-water';group.add(water);
-    function lake(x,z,w,d){var g=new THREE.CircleGeometry(1,40,0,Math.PI*2);g.rotateX(-Math.PI/2);var a=g.attributes.position;for(var j=0;j<a.count;j++){var px=a.getX(j)*w,pz=a.getZ(j)*d;a.setX(j,px);a.setZ(j,pz);a.setY(j,H(x+px,z+pz)+.14);}g.computeVertexNormals();var uv=g.attributes.uv;for(var j=0;j<a.count;j++)uv.setXY(j,(x+a.getX(j))/12,(z+a.getZ(j))/12);var m=new THREE.Mesh(g,waterMaterial);m.position.set(x,0,z);m.name='district-pond';group.add(m);}
+    // У озёр тоже нужна сетка внутри, иначе большие треугольники веера
+    // могут оказаться под рельефом. Внешний контур остаётся прежним.
+    function lake(x,z,w,d){
+      var n=40,rings=Math.ceil(Math.max(w,d)/4),v=[0,H(x,z)+.14,0],uv=[x/12,z/12],indices=[];
+      for(var ring=1;ring<=rings;ring++)for(var j=0;j<n;j++){
+        var angle=j*2*Math.PI/n,px=Math.cos(angle)*w*ring/rings,pz=Math.sin(angle)*d*ring/rings;
+        v.push(px,H(x+px,z+pz)+.14,pz);uv.push((x+px)/12,(z+pz)/12);
+      }
+      for(var j=0;j<n;j++)indices.push(0,1+j,1+(j+1)%n);
+      for(var ring=1;ring<rings;ring++)for(var j=0;j<n;j++){
+        var a=1+(ring-1)*n+j,b=1+(ring-1)*n+(j+1)%n,c=a+n,e=b+n;
+        indices.push(a,c,b,b,c,e);
+      }
+      var g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeVertexNormals();var m=new THREE.Mesh(g,waterMaterial);m.position.set(x,0,z);m.name='district-pond';group.add(m);
+    }
     districtLakes.forEach(function(p){lake(p[0],p[1],p[2],p[3]);});
     // Узкая визуальная кромка суши, без изменения логики воды и высоты колёс.
     // Прозрачный внешний край постепенно растворяется в траве; участки рядом
@@ -8150,14 +8164,14 @@ window.Village = (function () {
       function row(x,z,nx,nz,side,d,a){return {x:x+nx*side*d,z:z+nz*side*d,a:a};}
       var normals=districtRiver.map(function(p,i){var prev=districtRiver[Math.max(0,i-1)],next=districtRiver[Math.min(districtRiver.length-1,i+1)],dx=next[0]-prev[0],dz=next[1]-prev[1],l=Math.hypot(dx,dz)||1;return {x:dz/l,z:-dx/l};});
       for(var i=0;i<districtRiver.length-1;i++){
-        var a=districtRiver[i],b=districtRiver[i+1],steps=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/2.2);
+        var a=districtRiver[i],b=districtRiver[i+1],steps=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/4.4);
         function ring(t,side,dist,opacity){var x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t,nx=normals[i].x+(normals[i+1].x-normals[i].x)*t,nz=normals[i].z+(normals[i+1].z-normals[i].z)*t;return row(x,z,nx,nz,side,dist,opacity);}
         for(var j=0;j<steps;j++)for(var side=-1;side<=1;side+=2){var t=j/steps,u=(j+1)/steps;
           addQuad(ring(t,side,7.8,.50),ring(u,side,7.8,.50),ring(t,side,9,.38),ring(u,side,9,.38));
           addQuad(ring(t,side,9,.38),ring(u,side,9,.38),ring(t,side,10.8,0),ring(u,side,10.8,0));
         }
       }
-      districtLakes.forEach(function(p){var n=120;function pos(t,dist,opacity){var a=t*Math.PI*2,cs=Math.cos(a),sn=Math.sin(a);return {x:p[0]+cs*(p[2]+dist),z:p[1]+sn*(p[3]+dist),a:opacity};}
+      districtLakes.forEach(function(p){var n=80;function pos(t,dist,opacity){var a=t*Math.PI*2,cs=Math.cos(a),sn=Math.sin(a);return {x:p[0]+cs*(p[2]+dist),z:p[1]+sn*(p[3]+dist),a:opacity};}
         for(var k=0;k<n;k++){var t=k/n,u=(k+1)/n;
           addQuad(pos(t,-.25,.50),pos(u,-.25,.50),pos(t,1.1,.38),pos(u,1.1,.38));
           addQuad(pos(t,1.1,.38),pos(u,1.1,.38),pos(t,2.8,0),pos(u,2.8,0));
