@@ -8121,11 +8121,53 @@ window.Village = (function () {
   }
   function districtWater(){
     var group=new THREE.Group();group.name='malinovsky-river';var verts=[],uvs=[],idx=[],width=8,waterMaterial=new THREE.MeshStandardMaterial({map:districtTexture('waterTile'),color:new THREE.Color(0x92a9a4).convertSRGBToLinear(),roughness:.68,metalness:.02,side:THREE.DoubleSide});
-    for(var i=0;i<districtRiver.length;i++){var p=districtRiver[i],prev=districtRiver[Math.max(0,i-1)],next=districtRiver[Math.min(districtRiver.length-1,i+1)],dx=next[0]-prev[0],dz=next[1]-prev[1],len=Math.hypot(dx,dz),nx=dz/len,nz=-dx/len;
-      for(var side=-1;side<=1;side+=2){var x=p[0]+nx*width*side,z=p[1]+nz*width*side;verts.push(x,H(x,z)+.15,z);uvs.push(x/12,z/12);}if(i<districtRiver.length-1){var a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2);}}
+    // Мелкая сетка следует рельефу: длинные треугольники прежней реки
+    // пересекались с холмами и показывали острова грунта внутри воды.
+    var normals=districtRiver.map(function(p,i){var prev=districtRiver[Math.max(0,i-1)],next=districtRiver[Math.min(districtRiver.length-1,i+1)],dx=next[0]-prev[0],dz=next[1]-prev[1],len=Math.hypot(dx,dz)||1;return {x:dz/len,z:-dx/len};});
+    for(var i=0;i<districtRiver.length-1;i++){
+      var a=districtRiver[i],b=districtRiver[i+1],steps=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/2.2),base=verts.length/3;
+      for(var j=0;j<=steps;j++){var t=j/steps,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t,nx=normals[i].x+(normals[i+1].x-normals[i].x)*t,nz=normals[i].z+(normals[i+1].z-normals[i].z)*t;
+        for(var k=0;k<=8;k++){var side=(k/4-1)*width,px=x+nx*side,pz=z+nz*side;verts.push(px,H(px,pz)+.15,pz);uvs.push(px/12,pz/12);}
+        if(j<steps)for(var k=0;k<8;k++){var v=base+j*9+k;idx.push(v,v+1,v+9,v+1,v+10,v+9);}
+      }
+    }
     var geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));geo.setIndex(idx);geo.computeVertexNormals();var water=new THREE.Mesh(geo,waterMaterial);water.name='district-river-water';group.add(water);
     function lake(x,z,w,d){var g=new THREE.CircleGeometry(1,40,0,Math.PI*2);g.rotateX(-Math.PI/2);var a=g.attributes.position;for(var j=0;j<a.count;j++){var px=a.getX(j)*w,pz=a.getZ(j)*d;a.setX(j,px);a.setZ(j,pz);a.setY(j,H(x+px,z+pz)+.14);}g.computeVertexNormals();var uv=g.attributes.uv;for(var j=0;j<a.count;j++)uv.setXY(j,(x+a.getX(j))/12,(z+a.getZ(j))/12);var m=new THREE.Mesh(g,waterMaterial);m.position.set(x,0,z);m.name='district-pond';group.add(m);}
     districtLakes.forEach(function(p){lake(p[0],p[1],p[2],p[3]);});
+    // Узкая визуальная кромка суши, без изменения логики воды и высоты колёс.
+    // Прозрачный внешний край постепенно растворяется в траве; участки рядом
+    // с дорогами, полями и съездами исключаются, а все берега объединены в один меш.
+    (function addShorelines(){
+      var vertices=[],uv=[],alpha=[],indices=[],samples=[];
+      function shoreClear(p){return Math.abs(p.x)<597&&Math.abs(p.z)<597&&roadDistance(p.x,p.z)>5.3&&fieldTrackDistance(p.x,p.z)>4.2&&!decorativeFieldAt(p.x,p.z);}
+      function addQuad(a,b,c,d){
+        var center={x:(a.x+b.x+c.x+d.x)/4,z:(a.z+b.z+c.z+d.z)/4};
+        if(![a,b,c,d,center].every(shoreClear))return;
+        var base=vertices.length/3;
+        [a,b,c,d].forEach(function(p){vertices.push(p.x,H(p.x,p.z)+.105,p.z);uv.push(p.x/4,p.z/4);alpha.push(p.a);});
+        indices.push(base,base+2,base+1,base+1,base+2,base+3);samples.push(center);
+      }
+      function row(x,z,nx,nz,side,d,a){return {x:x+nx*side*d,z:z+nz*side*d,a:a};}
+      var normals=districtRiver.map(function(p,i){var prev=districtRiver[Math.max(0,i-1)],next=districtRiver[Math.min(districtRiver.length-1,i+1)],dx=next[0]-prev[0],dz=next[1]-prev[1],l=Math.hypot(dx,dz)||1;return {x:dz/l,z:-dx/l};});
+      for(var i=0;i<districtRiver.length-1;i++){
+        var a=districtRiver[i],b=districtRiver[i+1],steps=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/2.2);
+        function ring(t,side,dist,opacity){var x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t,nx=normals[i].x+(normals[i+1].x-normals[i].x)*t,nz=normals[i].z+(normals[i+1].z-normals[i].z)*t;return row(x,z,nx,nz,side,dist,opacity);}
+        for(var j=0;j<steps;j++)for(var side=-1;side<=1;side+=2){var t=j/steps,u=(j+1)/steps;
+          addQuad(ring(t,side,7.8,.50),ring(u,side,7.8,.50),ring(t,side,9,.38),ring(u,side,9,.38));
+          addQuad(ring(t,side,9,.38),ring(u,side,9,.38),ring(t,side,10.8,0),ring(u,side,10.8,0));
+        }
+      }
+      districtLakes.forEach(function(p){var n=120;function pos(t,dist,opacity){var a=t*Math.PI*2,cs=Math.cos(a),sn=Math.sin(a);return {x:p[0]+cs*(p[2]+dist),z:p[1]+sn*(p[3]+dist),a:opacity};}
+        for(var k=0;k<n;k++){var t=k/n,u=(k+1)/n;
+          addQuad(pos(t,-.25,.50),pos(u,-.25,.50),pos(t,1.1,.38),pos(u,1.1,.38));
+          addQuad(pos(t,1.1,.38),pos(u,1.1,.38),pos(t,2.8,0),pos(u,2.8,0));
+        }
+      });
+      if(!indices.length)return;var geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setAttribute('shoreAlpha',new THREE.Float32BufferAttribute(alpha,1));geo.setIndex(indices);geo.computeVertexNormals();
+      var mat=new THREE.MeshLambertMaterial({map:districtTexture('farmGround'),color:0xaaa18a,transparent:true,depthWrite:false,side:THREE.DoubleSide});
+      mat.onBeforeCompile=function(sh){sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float shoreAlpha; varying float vShoreAlpha;').replace('#include <begin_vertex>','#include <begin_vertex>\nvShoreAlpha = shoreAlpha;');sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vShoreAlpha;').replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.a *= vShoreAlpha;');};
+      var mesh=new THREE.Mesh(geo,mat);mesh.name='district-shoreline';mesh.userData.samples=samples;group.add(mesh);
+    })();
     // Дорожное покрытие остаётся проезжим: настилы показывают пересечение реки с трактом.
     function intersection(a,b,c,d){var ax=b[0]-a[0],az=b[1]-a[1],bx=d[0]-c[0],bz=d[1]-c[1],det=ax*bz-az*bx;if(Math.abs(det)<.001)return null;var t=((c[0]-a[0])*bz-(c[1]-a[1])*bx)/det,u=((c[0]-a[0])*az-(c[1]-a[1])*ax)/det;if(t<0||t>1||u<0||u>1)return null;var sine=Math.abs(det)/(Math.hypot(ax,az)*Math.hypot(bx,bz));return {x:a[0]+t*ax,z:a[1]+t*az,heading:Math.atan2(ax,az),half:Math.min(40,Math.max(12,11/Math.max(.2,sine)))};}
     var points=[];countryRoutes.forEach(function(route){for(var i=1;i<route.length;i++)for(var j=1;j<districtRiver.length;j++){var p=intersection(route[i-1],route[i],districtRiver[j-1],districtRiver[j]);if(p&&!points.some(function(q){return Math.hypot(q.x-p.x,q.z-p.z)<15;}))points.push(p);}});
