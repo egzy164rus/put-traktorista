@@ -7363,6 +7363,7 @@ window.Village = (function () {
     var leafMap=districtTexture('broadCards'),leafMat=new THREE.MeshLambertMaterial({map:leafMap,alphaTest:.3,side:THREE.DoubleSide,color:0xe0e7d8});
     var foliageGeo=new THREE.PlaneGeometry(1,1),foliage=[];
     var pineMat=new THREE.MeshLambertMaterial({color:0x526c47,map:districtTexture('pine')}),pineGeo=new THREE.ConeGeometry(1,1,8),pineLayers=[];
+    var pineFoliage=new THREE.InstancedMesh(foliageGeo,new THREE.MeshLambertMaterial({map:districtTexture('pineCards'),alphaTest:.29,side:THREE.DoubleSide,color:0xe2eadb}),Math.ceil(n/3)*12);pineFoliage.name='district-pine-branches';var pineCardIndex=0;
     for(var k=0;k<3;k++){
       var branch=new THREE.InstancedMesh(branchGeo,branchMat,n);branch.name='district-tree-branch';branchSets.push(branch);
       var pineLayer=new THREE.InstancedMesh(pineGeo,pineMat,n);pineLayer.name='district-pine-layer';pineLayers.push(pineLayer);
@@ -7381,10 +7382,14 @@ window.Village = (function () {
           o.rotation.set(0,a+c*Math.PI/2,0);o.position.set(p[0]+bx,y+h*(.70+j*.08),p[1]+bz);o.scale.set(pine?.001:2.8+p[2]*.6,pine?.001:3.1+p[2]*.5,1);o.updateMatrix();foliage[j*2+c].setMatrixAt(i,o.matrix);
           col.setRGB(.80+p[2]*.12,.84+p[2]*.12,.78+p[2]*.12);foliage[j*2+c].setColorAt(i,col);
         }
-        o.rotation.set(0,0,0);o.position.set(p[0],y+h*(.50+j*.14),p[1]);o.scale.set(pine?(1.5-j*.30):.001,pine?h*.39:.001,pine?(1.5-j*.30):.001);o.updateMatrix();pineLayers[j].setMatrixAt(i,o.matrix);
+        o.rotation.set(0,0,0);o.position.set(p[0],y+h*(.50+j*.14),p[1]);o.scale.set(pine?(.65-j*.12):.001,pine?h*.39:.001,pine?(.65-j*.12):.001);o.updateMatrix();pineLayers[j].setMatrixAt(i,o.matrix);
       }
+      if(pine)for(var layer=0;layer<3;layer++){var spread=.76-layer*.18;for(var k=0;k<4;k++){
+        var angle=k*Math.PI/2+layer*.52+i*.91;o.position.set(p[0]+Math.cos(angle)*spread,y+h*(.46+layer*.17),p[1]+Math.sin(angle)*spread);
+        o.rotation.set(0,angle+Math.PI/2,0);o.scale.set(3.0-layer*.35,3.15-layer*.25,1);o.updateMatrix();pineFoliage.setMatrixAt(pineCardIndex++,o.matrix);
+      }}
     });
-    [trunk,pineTrunk].concat(branchSets,foliage,pineLayers).forEach(function(m){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.frustumCulled=false;g.add(m);});
+    [trunk,pineTrunk,pineFoliage].concat(branchSets,foliage,pineLayers).forEach(function(m){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.frustumCulled=false;g.add(m);});
     return g;
   }
   // Подъезды визуально соединяют дворы с существующими дорогами. Они не часть графа навигации.
@@ -7550,11 +7555,11 @@ window.Village = (function () {
     // Отдельные стволы, ярусы и хвойные ветви: одна общая геометрия на каждый тип.
     var trunk=new THREE.InstancedMesh(new THREE.CylinderGeometry(.13,.22,1,7),new THREE.MeshLambertMaterial({map:districtTexture('pineBark')}),trees.length),o=new THREE.Object3D(),tint=new THREE.Color();
     var crownMat=new THREE.MeshLambertMaterial({map:districtTexture('pine'),color:0xd8e2d2}),crowns=new THREE.InstancedMesh(new THREE.ConeGeometry(1,1,9),crownMat,trees.length*4);crowns.name='malinovsky-tree-crowns';
-    var foliage=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),new THREE.MeshLambertMaterial({map:districtTexture('pineCards'),alphaTest:.29,side:THREE.DoubleSide,color:0xe2eadb}),trees.length*9);foliage.name='malinovsky-edge-pine-branches';
+    var foliage=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),new THREE.MeshLambertMaterial({map:districtTexture('pineCards'),alphaTest:.29,side:THREE.DoubleSide,color:0xe2eadb}),trees.length*12);foliage.name='malinovsky-edge-pine-branches';
     trees.forEach(function(p,i){var y=H(p[0],p[1]),h=6.5+(i%5)*.55,shade=.82+(i%6)*.035;
       o.position.set(p[0],y+h*.47,p[1]);o.rotation.set(0,0,0);o.scale.set(1,h*.94,1);o.updateMatrix();trunk.setMatrixAt(i,o.matrix);
-      for(var j=0;j<4;j++){var radius=1.65-j*.30,height=h*(.38-j*.015);o.position.set(p[0],y+h*(.53+j*.115),p[1]);o.rotation.set(0,(i*.71+j*.3),0);o.scale.set(radius,height,radius);o.updateMatrix();crowns.setMatrixAt(i*4+j,o.matrix);tint.setRGB(shade*.89,shade,shade*.88);crowns.setColorAt(i*4+j,tint);}
-      for(var j=0;j<3;j++){var spread=1.0-j*.22;for(var k=0;k<3;k++){var a=k*Math.PI*2/3+j*.7+i*.91;o.position.set(p[0]+Math.cos(a)*spread,y+h*(.47+j*.16),p[1]+Math.sin(a)*spread);o.rotation.set(0,a+Math.PI/2,0);o.scale.set(2.0-j*.28,2.3-j*.22,1);o.updateMatrix();foliage.setMatrixAt(i*9+j*3+k,o.matrix);}}
+      for(var j=0;j<4;j++){var radius=.65-j*.12,height=h*(.38-j*.015);o.position.set(p[0],y+h*(.53+j*.115),p[1]);o.rotation.set(0,(i*.71+j*.3),0);o.scale.set(radius,height,radius);o.updateMatrix();crowns.setMatrixAt(i*4+j,o.matrix);tint.setRGB(shade*.89,shade,shade*.88);crowns.setColorAt(i*4+j,tint);}
+      for(var j=0;j<3;j++){var spread=.76-j*.18;for(var k=0;k<4;k++){var a=k*Math.PI/2+j*.52+i*.91;o.position.set(p[0]+Math.cos(a)*spread,y+h*(.46+j*.17),p[1]+Math.sin(a)*spread);o.rotation.set(0,a+Math.PI/2,0);o.scale.set(3.0-j*.35,3.15-j*.25,1);o.updateMatrix();foliage.setMatrixAt(i*12+j*4+k,o.matrix);}}
     });
     trunk.instanceMatrix.needsUpdate=true;trunk.name='malinovsky-tree-trunks';trunk.userData.treePoints=trees.map(function(p){return {x:p[0],z:p[1]};});scene.add(trunk);
     crowns.instanceMatrix.needsUpdate=true;if(crowns.instanceColor)crowns.instanceColor.needsUpdate=true;crowns.frustumCulled=false;scene.add(crowns);foliage.instanceMatrix.needsUpdate=true;foliage.frustumCulled=false;scene.add(foliage);
