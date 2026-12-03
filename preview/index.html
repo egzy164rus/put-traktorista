@@ -770,6 +770,12 @@ html {-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .map-select-cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.map-choice{text-align:left;background:#1d3028;border:1px solid #718a75;border-radius:5px;color:#e9f1e5;padding:10px 13px;cursor:pointer}.map-choice.active{background:#3b5537;border-color:#d1e89a;box-shadow:inset 3px 0 #d1e89a}.map-choice b,.map-choice small{display:block}.map-choice small{font-size:11px;color:#bcd0ba;margin-top:4px}@media(max-height:500px){.map-select-cards{margin-top:6px}.map-choice{padding:6px 9px}.map-choice small{font-size:10px;margin:1px 0}}@media(max-width:480px){.map-select-cards{grid-template-columns:1fr}}
 #grain-cleaner-panel{position:fixed;inset:0;z-index:230;background:#08100edb;display:flex;align-items:center;justify-content:center;padding:12px;color:#eff6e8;font:14px/1.4 system-ui}#grain-cleaner-panel[hidden]{display:none}.cleaner-card{width:min(620px,100%);max-height:95vh;overflow:auto;background:#1e3028;border:1px solid #799274;border-radius:8px;padding:20px}.cleaner-card header{display:flex;justify-content:space-between;align-items:start}.cleaner-card h2{margin:4px 0 10px;font-size:22px}.cleaner-card small{letter-spacing:.12em;color:#bfd39b}.cleaner-card p{font-size:13px;color:#cfddc9}.cleaner-card button{background:#c2dc87;color:#1a2b1c;border:0;border-radius:5px;padding:10px 13px;font-weight:700}.cleaner-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:15px}#cleaner-stock{margin-top:12px;padding:10px;background:#30483b}#cleaner-message:not(:empty){margin-top:10px;color:#f1e29c}@media(max-height:500px){.cleaner-card{padding:12px}.cleaner-card h2{font-size:18px;margin:2px 0}.cleaner-card p{margin:5px 0}.cleaner-actions{margin-top:7px}.cleaner-card button{padding:7px}}
 
+/* Кнопки масштаба доступны касанием и не закрывают план карты. */
+#map-zoom-controls {display:flex;align-items:center;gap:4px;margin-left:auto;white-space:nowrap;}
+#map-zoom-controls button {min-width:34px;min-height:34px;padding:4px 7px;border:1px solid #899b7d;border-radius:5px;font:600 13px system-ui;cursor:pointer;}
+#map-zoom-label {min-width:22px;text-align:center;font:600 12px system-ui;}
+@media(max-width:520px){#map-header{flex-wrap:wrap}#map-zoom-controls{order:2;width:100%;margin:0}}
+
 </style>
 </head>
 <body>
@@ -11604,6 +11610,7 @@ window.addEventListener('keydown',function(e){
  var card=document.createElement('div');card.className='map-card';
  var header=document.createElement('div');header.id='map-header';header.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:10px';
  header.innerHTML='<strong>🗺 '+(window.__mapId==='malinovka'?'Малиновский район':window.__mapId==='zarechye'?'Заречный край':'Берёзовка')+' — карта местности</strong>'; 
+ var zoomTools=document.createElement('div');zoomTools.id='map-zoom-controls';zoomTools.setAttribute('aria-label','Масштаб карты');zoomTools.innerHTML='<button type="button" id="map-zoom-out" aria-label="Уменьшить карту">−</button><span id="map-zoom-label" aria-live="polite">1×</span><button type="button" id="map-zoom-in" aria-label="Увеличить карту">+</button><button type="button" id="map-zoom-reset" aria-label="Показать всю карту">Вся карта</button>';header.appendChild(zoomTools);
  var close=document.createElement('button');close.textContent='Закрыть ✕';close.style.cssText='padding:8px;border:0;border-radius:5px;cursor:pointer';header.appendChild(close);card.appendChild(header);
  var selection=document.createElement('div');selection.id='land-selection';selection.style.cssText='margin:6px 0;display:flex;gap:6px;align-items:center;justify-content:space-between;';
  var selectionText=document.createElement('span');selectionText.textContent='Нажми на поле для покупки';selection.appendChild(selectionText);
@@ -11615,7 +11622,7 @@ window.addEventListener('keydown',function(e){
  var none=document.createElement('option');none.value='';none.textContent='Номер поля';fieldSelect.appendChild(none);
  village.decorativeFields.forEach(function(f,i){var option=document.createElement('option');option.value=String(i);option.textContent='Поле '+(i+2);fieldSelect.appendChild(option);});
  fieldPicker.appendChild(fieldSelect);card.appendChild(fieldPicker);
- fieldSelect.addEventListener('change',function(){selected=fieldSelect.value===''?null:Number(fieldSelect.value);confirmSale=false;updateSelection();updateDetails();draw();});
+ fieldSelect.addEventListener('change',function(){selected=fieldSelect.value===''?null:Number(fieldSelect.value);confirmSale=false;if(mapZoom>1&&selected!==null)centerMapOn(__land.defs[selected]);updateSelection();updateDetails();draw();});
  var nav=document.createElement('div');nav.id='map-navigation';nav.innerHTML='<b>Навигация</b><div class="nav-controls"><select aria-label="Точка назначения" id="nav-place"><option value="farm">Ферма</option><option value="shop">Агромагазин</option><option value="elevator">Элеватор</option><option value="gas">АЗС</option><option value="soil">Площадка грунта</option><option value="kolos">Поле Колос</option><option value="bridge">Мост</option><option value="contract">Цель контракта</option></select><button id="nav-set" type="button">Указать</button><button id="nav-field" type="button">К полю</button><button id="nav-pick" type="button">Точка на карте</button><button id="nav-clear" type="button">Снять метку</button></div><div id="nav-help">Выбери место или отметь произвольную точку. Линия прямая, не маршрут по дорогам.</div>';card.appendChild(nav);if(window.__roadNavigation)nav.querySelector('#nav-help').textContent='Маршрут приблизительный: дороги и подъезды. Съезды прямые, повороты для крупной техники не проверены.';
  var guidance=document.createElement('div');guidance.id='nav-guidance';guidance.hidden=true;guidance.setAttribute('role','status');document.body.appendChild(guidance);
  var picking=false,places={farm:{x:62,z:-97,name:'Ферма'},shop:{x:-96,z:-19,name:'Агромагазин'},elevator:{x:80,z:58,name:'Элеватор'},gas:{x:-26,z:24,name:'АЗС'},soil:{x:40,z:20,name:'Грунт'},kolos:{x:24,z:92,name:'Поле Колос'},bridge:{x:9.5,z:-46,name:'Мост'}};
@@ -11656,7 +11663,11 @@ window.addEventListener('keydown',function(e){
  btn.onclick=function(){show(!opened)};close.onclick=function(){show(false)};panel.onclick=function(e){if(e.target===panel)show(false)};
  document.getElementById('btn-start').addEventListener('click',function(){started=true;btn.style.display='block';});
  window.addEventListener('keydown',function(e){if(e.code==='KeyM'&&!e.repeat&&started&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();show(!opened)}});
- var q=canvas.getContext('2d'),mapScale=window.__mapId!=='berezovka'?.46:1.05;function X(x){return 300+x*mapScale}function Z(z){return 300-z*mapScale}
+ var q=canvas.getContext('2d'),mapScale=window.__mapId!=='berezovka'?.46:1.05,mapZoom=1,viewX=300,viewY=300;
+ function centerMapOn(p){if(!p)return;var half=300/mapZoom;viewX=Math.max(half,Math.min(600-half,300+p.x*mapScale));viewY=Math.max(half,Math.min(600-half,300-p.z*mapScale));}
+ function zoomSet(v){var old=mapZoom;mapZoom=Math.max(1,Math.min(4,v));if(mapZoom===1){viewX=300;viewY=300;}else if(old===1||selected!==null){centerMapOn(selected===-1?window.__fieldLocation:selected!==null?__land.defs[selected]:__tractor.pos);}else{var h=300/mapZoom;viewX=Math.max(h,Math.min(600-h,viewX));viewY=Math.max(h,Math.min(600-h,viewY));}document.getElementById('map-zoom-label').textContent=mapZoom+'×';draw();}
+ document.getElementById('map-zoom-in').onclick=function(){zoomSet(mapZoom*2)};document.getElementById('map-zoom-out').onclick=function(){zoomSet(mapZoom/2)};document.getElementById('map-zoom-reset').onclick=function(){zoomSet(1)};
+ function X(x){return 300+x*mapScale}function Z(z){return 300-z*mapScale}
  // Один предварительно рассчитанный фон: никаких случайных кругов и мерцания при обновлении.
  var background=document.createElement('canvas');background.width=300;background.height=300;var bg=background.getContext('2d'),pixels=bg.createImageData(300,300);
  function hash(x,y){var n=Math.sin(x*127.1+y*311.7)*43758.5453;return n-Math.floor(n);}
@@ -11682,7 +11693,8 @@ window.addEventListener('keydown',function(e){
   details.textContent='Культуры: '+present+'. Подготовлено '+Math.round(count[1]*100/N)+'% · растёт '+Math.round(count[2]*100/N)+'% · созрело '+Math.round(count[3]*100/N)+'%. Среднее: удобрение '+(fertilizer/N).toFixed(1)+'/2, сорняки '+Math.round(weeds/N)+'%, кислотность '+Math.round(acid/N)+'%; прикатано '+Math.round(rolled*100/N)+'%; мульча '+Math.round(mulched*100/N)+'%.'+(__career.data.plowingEnabled?' Вспашка нужна на '+Math.round(plowNeeded*100/N)+'%.':'');
  }
  canvas.addEventListener('click',function(e){
-  var r=canvas.getBoundingClientRect(),px=(e.clientX-r.left)*600/r.width,pz=(e.clientY-r.top)*600/r.height;
+  var r=canvas.getBoundingClientRect(),sx=r.width/canvas.offsetWidth,sy=r.height/canvas.offsetHeight,px=(e.clientX-r.left-canvas.clientLeft*sx)*600/(canvas.clientWidth*sx),pz=(e.clientY-r.top-canvas.clientTop*sy)*600/(canvas.clientHeight*sy);
+  px=(px-300)/mapZoom+viewX;pz=(pz-300)/mapZoom+viewY;
   if(picking){setWaypoint({x:Math.round((px-300)/mapScale),z:Math.round((300-pz)/mapScale),name:'Своя метка'});return;}
   var wx=(px-300)/mapScale,wz=(300-pz)/mapScale,starter=window.__mapId==='malinovka'&&__farm.indexAt(wx,wz)>=0,hit=starter?null:__land.selectAt(wx,wz);selected=starter?-1:hit?hit.id:null;fieldSelect.value=selected===null||selected===-1?'':String(selected);confirmSale=false;updateSelection();updateDetails();draw();
  });
@@ -11693,7 +11705,8 @@ window.addEventListener('keydown',function(e){
  });
 
  function draw(){
-  // Условный топографический план: поля повторяют контур сетки в мире.
+  // Масштабирование применяется ко всему плану; координаты клика преобразуются обратно.
+  q.save();q.setTransform(mapZoom,0,0,mapZoom,300-mapZoom*viewX,300-mapZoom*viewY);
   q.drawImage(background,0,0,600,600);
   // Реальные лесополосы мира вместо абстрактных пятен на карте.
   if(window.__mapId!=='malinovka'){q.lineCap='round';[[-202,-160,-190,-65],[-205,128,-183,196],[188,-148,203,-55],[80,203,170,203],[-12,-205,70,-202]].forEach(function(p){q.strokeStyle='rgba(46,80,46,.42)';q.lineWidth=12;q.beginPath();q.moveTo(X(p[0]),Z(p[1]));q.lineTo(X(p[2]),Z(p[3]));q.stroke();q.strokeStyle='rgba(72,102,55,.65)';q.lineWidth=5;q.stroke();});}
@@ -11714,6 +11727,7 @@ window.addEventListener('keydown',function(e){
   if(window.__mapId==='malinovka'){label(-485,95,'МАЛИНОВКА');label(440,-180,'НОВОЕ');label(-380,320,'СОСНОВКА');label(345,295,'ЛУГОВОЕ');label(-380,70,'Зерноочистка');label(405,330,'Зернопункт');}else if(window.__mapId==='zarechye'){label(-450,330,'СОСНОВКА');label(300,-330,'ЛУГОВОЕ');label(405,330,'Зернопункт','#755e43');}if(window.__mapId!=='malinovka')label(-78,15,'БЕРЁЗОВКА','#354b40',-39,-17);label(__gasLocation.x,__gasLocation.z,'АЗС');label(window.__shopLocation.x,window.__shopLocation.z,'Магазин','#755e43',-45,18);label(__garageLocation.x,__garageLocation.z,'МТС');label(window.__farmLocation.x,window.__farmLocation.z,'Ферма','#486847',8,15);if(__career.data.coop||__career.data.cowshed||__career.data.sheepfold)label(window.__farmLocation.x,window.__farmLocation.z+25,'Загоны');if(__career.data.greenhouse)label(window.__mapId==='malinovka'?42:32,window.__farmLocation.z+25,'Теплица','#789053',-37,17);if(__career.data.apiary)label(window.__apiaryLocation.x,window.__apiaryLocation.z,'Пасека','#ad7c25');label(window.__fieldLocation.x,window.__fieldLocation.z,'КОЛОС','#735033',-20,-10);label(Terrain.earthSite.x,Terrain.earthSite.z,'Грунт','#735033');label(__elevatorLocation.x,__elevatorLocation.z,'Элеватор','#755e43');label(__sawmillLocation.x,__sawmillLocation.z,'Лесопилка');if(window.__mapId!=='malinovka')label(9.5,-46,'Мост','#536e72',8,15);
   q.fillStyle='rgba(26,44,31,.72)';q.fillRect(13,13,35,41);q.fillStyle='#f6f0d7';q.textAlign='center';q.font='bold 11px system-ui';q.fillText('С',30,29);q.beginPath();q.moveTo(30,33);q.lineTo(24,46);q.lineTo(30,42);q.lineTo(36,46);q.closePath();q.fill();q.textAlign='start';
   var s=window.__tractor,px=X(s.pos.x),pz=Z(s.pos.z),wp=currentPoint();if(wp){q.save();q.strokeStyle='#c63326';q.lineWidth=2;q.setLineDash([6,5]);q.beginPath();q.moveTo(px,pz);var path=roadPath(wp);if(path){path.points.forEach(function(p){q.lineTo(X(p.x),Z(p.z));});}else q.lineTo(X(wp.x),Z(wp.z));q.stroke();q.setLineDash([]);q.fillStyle='#c63326';q.strokeStyle='#fff';q.lineWidth=2;q.beginPath();q.arc(X(wp.x),Z(wp.z),7,0,Math.PI*2);q.fill();q.stroke();q.restore();}q.save();q.translate(px,pz);q.rotate(-s.heading);q.fillStyle='#c94231';q.strokeStyle='#fff';q.lineWidth=2;q.beginPath();q.moveTo(0,-10);q.lineTo(-7,7);q.lineTo(7,7);q.closePath();q.fill();q.stroke();q.restore();
+  q.restore();
  }
  var elapsed=0;function tick(t){requestAnimationFrame(tick);if(t-elapsed>300){elapsed=t;updateGuidance();if(opened){draw();updateDetails();}}}requestAnimationFrame(tick);
  window.__ruralMap={show:show,canvas:canvas,setWaypoint:setWaypoint,clearWaypoint:clearWaypoint,setContract:setContract,currentPoint:currentPoint,guidanceInfo:guidanceInfo};
